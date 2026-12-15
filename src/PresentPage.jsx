@@ -7,41 +7,41 @@
 // signs you in on both.
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
-import { mountPresenter, migrateStudy, newStudy, uploadInlineImages, idbGet, PRESENTER_VERSION } from "./presenter/engine";
+import { mountPresenter, migrateStudy, newStudy, uploadInlineImages, idbGet, PRESENTER_VERSION, applyThemeVars, normTheme, themeName } from "./presenter/engine";
 
 const FONT_HREF = "https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&display=swap";
 
 const css = `
-.spl{position:fixed;inset:0;overflow-y:auto;background:radial-gradient(120% 80% at 50% 0%,#221c30 0%,#16131f 55%,#110e18 100%);color:#f3ecdc;font-family:Literata,Georgia,serif;-webkit-font-smoothing:antialiased}
+.spl{position:fixed;inset:0;overflow-y:auto;background:radial-gradient(120% 80% at 50% 0%,var(--raise,#221c30) 0%,var(--bg,#16131f) 55%,var(--bar,#110e18) 100%);color:var(--ink,#f3ecdc);font-family:Literata,Georgia,serif;-webkit-font-smoothing:antialiased}
 .spl *{box-sizing:border-box}
 .spl-wrap{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,48px) clamp(16px,4vw,32px) 80px}
 .spl-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
 .spl h1{margin:0;font-size:clamp(30px,5vw,44px);font-weight:600;line-height:1.05}
-.spl a{color:#d4bd6a}
-.spl-sub{margin:0 0 22px;color:#b9b0c9;font-size:15px}
+.spl a{color:var(--gold,#d4bd6a)}
+.spl-sub{margin:0 0 22px;color:var(--soft,#b9b0c9);font-size:15px}
 .spl-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
-.spl-btn{min-height:42px;padding:0 16px;border-radius:10px;border:1px solid rgba(212,189,106,.3);background:#262035;color:#f3ecdc;font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
-.spl-btn:hover{border-color:#d4bd6a}.spl-btn:focus-visible{outline:2px solid #d4bd6a;outline-offset:2px}
-.spl-btn.primary{background:#d4bd6a;color:#1a1522;border-color:#d4bd6a;font-weight:600}
+.spl-btn{min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--line,rgba(212,189,106,.3));background:var(--btn,#262035);color:var(--ink,#f3ecdc);font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
+.spl-btn:hover{border-color:var(--gold,#d4bd6a)}.spl-btn:focus-visible{outline:2px solid var(--gold,#d4bd6a);outline-offset:2px}
+.spl-btn.primary{background:var(--gold,#d4bd6a);color:var(--on-gold,#1a1522);border-color:var(--gold,#d4bd6a);font-weight:600}
 .spl-btn.small{min-height:34px;padding:0 11px;font-size:14px}
-.spl-btn.danger{color:#e08a8a}.spl-btn.armed{background:#7a2e2e;border-color:#c46a6a;color:#f3ecdc}
+.spl-btn.danger{color:var(--bad,#e08a8a)}.spl-btn.armed{background:#7a2e2e;border-color:#c46a6a;color:#fff}
 .spl-btn:disabled{opacity:.45;cursor:default}
-.spl-search{flex:1;min-width:180px;min-height:42px;padding:0 12px;border-radius:10px;border:1px solid rgba(212,189,106,.3);background:#141120;color:#f3ecdc;font:inherit;font-size:16px}
-.spl-search:focus{outline:2px solid #d4bd6a;border-color:transparent}
+.spl-search{flex:1;min-width:180px;min-height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line,rgba(212,189,106,.3));background:var(--field,#141120);color:var(--ink,#f3ecdc);font:inherit;font-size:16px}
+.spl-search:focus{outline:2px solid var(--gold,#d4bd6a);border-color:transparent}
 .spl-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.spl-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center;padding:14px 16px;border-radius:12px;border:1px solid rgba(212,189,106,.22);background:#1d1929}
-.spl-card:hover{border-color:#d4bd6a}
+.spl-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center;padding:14px 16px;border-radius:12px;border:1px solid var(--line,rgba(212,189,106,.22));background:var(--panel,#1d1929)}
+.spl-card:hover{border-color:var(--gold,#d4bd6a)}
 .spl-open{all:unset;cursor:pointer;display:block;min-width:0}
-.spl-open:focus-visible{outline:2px solid #d4bd6a;outline-offset:4px;border-radius:6px}
+.spl-open:focus-visible{outline:2px solid var(--gold,#d4bd6a);outline-offset:4px;border-radius:6px}
 .spl-title{font-size:20px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.spl-meta{font-size:14px;color:#857d95;margin-top:3px}
+.spl-meta{font-size:14px;color:var(--dim,#857d95);margin-top:3px}
 .spl-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.spl-status{margin-top:22px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#b9b0c9;white-space:pre-wrap;background:#141120;border:1px solid rgba(212,189,106,.22);border-radius:8px;padding:10px 12px}
-.spl-msg{padding:12px 14px;border-radius:10px;background:#2a2338;border:1px solid #d4bd6a;margin-bottom:14px;font-size:15px}
-.spl-msg.err{border-color:#e08a8a}
-.spl-empty{color:#857d95;font-style:italic;padding:18px 0}
+.spl-status{margin-top:22px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--soft,#b9b0c9);white-space:pre-wrap;background:var(--field,#141120);border:1px solid var(--line,rgba(212,189,106,.22));border-radius:8px;padding:10px 12px}
+.spl-msg{padding:12px 14px;border-radius:10px;background:var(--raise,#2a2338);border:1px solid var(--gold,#d4bd6a);margin-bottom:14px;font-size:15px}
+.spl-msg.err{border-color:var(--bad,#e08a8a)}
+.spl-empty{color:var(--dim,#857d95);font-style:italic;padding:18px 0}
 .spl-form{max-width:380px;display:grid;gap:10px}
-.spl-form input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(212,189,106,.3);background:#141120;color:#f3ecdc;font:inherit;font-size:16px}
+.spl-form input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line,rgba(212,189,106,.3));background:var(--field,#141120);color:var(--ink,#f3ecdc);font:inherit;font-size:16px}
 @media(max-width:600px){.spl-card{grid-template-columns:1fr}.spl-acts{justify-content:flex-start}}
 `;
 
@@ -52,9 +52,21 @@ function useFonts() {
   }, []);
 }
 
-function Shell({ children }) {
+function Shell({ children, theme }) {
   useFonts();
-  return <div className="spl"><style>{css}</style><div className="spl-wrap">{children}</div></div>;
+  const el = useRef(null);
+  useEffect(() => { applyThemeVars(el.current, theme || null); }, [theme]);
+  return <div className="spl" ref={el}><style>{css}</style><div className="spl-wrap">{children}</div></div>;
+}
+
+// Your default colours (presenter_prefs). Missing table or no row = built-in Dark gold.
+async function loadPrefs() {
+  try {
+    const { data, error } = await supabase.from("presenter_prefs").select("data").maybeSingle();
+    if (error) return { theme: null, note: /presenter_prefs/.test(error.message || "") || error.code === "PGRST205" || error.code === "42P01" ? "not set up yet (run presenter_prefs.sql)" : error.message };
+    const t = data && data.data && data.data.theme;
+    return { theme: t ? normTheme(t) : null, note: "" };
+  } catch (e) { return { theme: null, note: e.message }; }
 }
 
 // Two-click confirm (no pop-up dialogs): first click arms the button for a few seconds.
@@ -124,13 +136,14 @@ function EngineHost({ id, role, user }) {
   useEffect(() => {
     let destroy = null, cancelled = false;
     (async () => {
-      const { data, error } = await supabase.from("presentations").select("id, title, data, updated_at, deleted_at").eq("id", id).maybeSingle();
+      const [{ data, error }, prefs] = await Promise.all([
+        supabase.from("presentations").select("id, title, data, updated_at, deleted_at").eq("id", id).maybeSingle(), loadPrefs()]);
       const pending = role === "app" ? await idbGet(id) : null;
       if (cancelled) return;
       let row = data;
       if (!row && pending && pending.data) row = { id, title: pending.data.title, data: pending.data, updated_at: null };   // offline: use this device's copy
       if (!row) { setErr(error ? `Couldn't load the presentation: ${error.message}` : "That presentation wasn't found. It may have been deleted, or belong to another account."); return; }
-      destroy = mountPresenter(host.current, { supabase, user, row, pending, role });
+      destroy = mountPresenter(host.current, { supabase, user, row, pending, role, defaultTheme: prefs.theme });
     })();
     return () => { cancelled = true; if (destroy) destroy(); };
   }, [id, role, user.id]);
@@ -143,13 +156,14 @@ function Library({ user }) {
   const [q, setQ] = useState(""), [bin, setBin] = useState(false), [busy, setBusy] = useState(false), [loadedAt, setLoadedAt] = useState(null);
   const [armed, arm] = useArm();
   const fileRef = useRef(null);
+  const [prefs, setPrefs] = useState({ theme: null, note: "" });
 
   async function load() {
     const { data, error } = await supabase.from("presentations").select("id, title, data, updated_at, deleted_at").order("updated_at", { ascending: false });
     if (error) { setErr(`Couldn't load presentations: ${error.message}`); return; }
     setErr(""); setRows(data || []); setLoadedAt(new Date());
   }
-  useEffect(() => { load(); document.title = "Presentations"; }, []);
+  useEffect(() => { load(); loadPrefs().then(setPrefs); document.title = "Presentations"; }, []);
 
   const open = id => { location.hash = `#/present/${id}`; };
   async function create(study, title) {
@@ -195,7 +209,7 @@ function Library({ user }) {
   const shown = (bin ? binned : active).filter(r => !q.trim() || (r.title || "").toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
-    <Shell>
+    <Shell theme={prefs.theme}>
       <div className="spl-top"><h1>{bin ? "Bin" : "Presentations"}</h1><a href="#/">← Daily readings</a></div>
       <p className="spl-sub">{bin ? "Presentations you've moved to the bin. Restore one, or delete it for good." : "Open one to edit or present it. Changes save to the cloud as you work."}</p>
       {msg && <div className="spl-msg" role="status">{msg}</div>}
@@ -230,7 +244,7 @@ function Library({ user }) {
           ))}
         </ul>
       )}
-      <div className="spl-status">{`Signed in as ${user.email}\n${active.length} presentation${active.length === 1 ? "" : "s"} · ${binned.length} in the bin${loadedAt ? ` · list loaded ${when(loadedAt)}` : ""}\nStudy Presenter ${PRESENTER_VERSION}`}</div>
+      <div className="spl-status">{`Signed in as ${user.email}\n${active.length} presentation${active.length === 1 ? "" : "s"} · ${binned.length} in the bin${loadedAt ? ` · list loaded ${when(loadedAt)}` : ""}\nDefault colours: ${prefs.note ? prefs.note : prefs.theme ? themeName(prefs.theme) : "Dark gold (built in)"}\nStudy Presenter ${PRESENTER_VERSION}`}</div>
     </Shell>
   );
 }
