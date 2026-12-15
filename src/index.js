@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './DailyBibleApp';
 import ScribePage from './ScribePage';
+import PresentPage from './PresentPage';
 import { STUDY_MODE_KEY } from './studyMode';
 
 // ─── FIRST-RUN STYLUS DEFAULT ────────────────────────────────────────────────
@@ -20,9 +21,10 @@ window.addEventListener('pointerdown', (e) => {
 }, { capture: true });
 
 // ─── ROUTER ──────────────────────────────────────────────────────────────────
-// Two separate apps behind one deployment:
-//   /            reading app
-//   /#/study     study page
+// Separate apps behind one deployment:
+//   /                 reading app
+//   /#/study          study page (ink)      /#/notes   study page (text)
+//   /#/present        Study Presenter: list, editor/presenter, projector window
 // Hash routing needs no server config, so Vercel serves it as-is.
 function Root() {
   const [route, setRoute] = useState(window.location.hash);
@@ -35,6 +37,7 @@ function Root() {
 
   if (route.startsWith('#/study')) return <ScribePage mode="ink" />;
   if (route.startsWith('#/notes')) return <ScribePage mode="text" />;
+  if (route.startsWith('#/present')) return <PresentPage route={route} />;
   return <App />;
 }
 
